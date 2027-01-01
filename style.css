@@ -166,3 +166,11 @@ h1 > span { background: linear-gradient(transparent 62%, #f9c9cf 62% 90%, transp
 .dy { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; color: var(--soft) } .dy b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .dy i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c) }
 .d-o { color: var(--ink) } .d-o i { background: var(--c) } .d-tri i { background: linear-gradient(90deg, var(--c) 50%, transparent 50%) } .dotpick i { width: 18px; height: 18px; border-radius: 50% } .wbody li .wb { padding: 0 }
 @media (min-width: 900px) { .daily { font-size: 14px; gap: 1px 9px } .dy { gap: 3px } .dy i { width: 10px; height: 10px } }
+
+/* 모든 탭의 꾸미기 */
+.sheet { min-height: 62vh } .tint { background: var(--h) !important } .can-paint, .can-paint * { cursor: crosshair } .can-paint:hover { box-shadow: inset 0 0 0 2px #2b2a3133 }
+.field > .pen-on, .field > .can-paint { width: fit-content } .pick .pen-on { color: var(--ink) }
+.ctl { width: max-content } .postit:focus-within { z-index: 3 } .stuck { z-index: 1 }
+/* 주간 아래 한 줄 */
+.weekmemo { margin-top: 18px; border: solid var(--ink); border-width: 2px 0 } .weekmemo .field { display: flex; align-items: baseline; gap: 14px; margin: 0; padding: 6px 4px } .weekmemo .field > span { flex: none } .weekmemo .write { background: none }
+@media (max-width: 899px) { .weekmemo .field { display: block } }

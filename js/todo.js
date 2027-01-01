@@ -171,6 +171,8 @@ function sortable(btn, li, t) { // ≡ 손잡이를 끌면 순서가 바뀐다
   btn.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); moved = false; } });
 }
 
+export function highlight(t) { const pen = deco.tool.now; if (pen != null) change(t, { hl: pen === 'erase' || pen === t.hl ? null : pen, cat: t.cat ?? (pen === 'erase' ? catOf(t) : null) }); }
+
 /* 목록 */
 const bibleDone = (d) => !!store.get(`bible:${d}`)?.done;
 export function score(d) {
@@ -194,7 +196,7 @@ export function todoList(date) {
   const row = (t, i) => {
     if (t.word) return word(t, i);
     const color = deco.penColor(t.hl), m = markOf(t), c = catOf(t), same = i > 0 && c != null && catOf(ts[i - 1]) === c, name = c == null ? '' : deco.penName(c);
-    const swipe = () => { if (pen != null) change(t, { hl: pen === 'erase' || pen === t.hl ? null : pen, cat: t.cat ?? (pen === 'erase' ? catOf(t) : null) }); };
+    const swipe = () => highlight(t);
     const text = h('textarea', { rows: 1, 'aria-label': pen == null ? '할 일' : `${t.text}, 눌러서 형광펜 칠하기`, readonly: pen != null, onclick: swipe, 'data-fid': `text-${t.id}`, 'data-key': t.key, 'data-field': 'text',
       oninput: () => later(t.key, () => edit(t, { text: text.value })),
       onkeydown: (e) => {

@@ -28,7 +28,7 @@ function draw() {
   document.body.dataset.view = cur.view;
   page.replaceChildren(...views[cur.view](cur.date).filter(Boolean));
   page.querySelectorAll('textarea').forEach(grow);
-  deco.replaceChildren(...palette(cur.view === 'day' ? cur.date : null));
+  deco.replaceChildren(...palette(cur.view, cur.date));
   if (fid) document.querySelector(`[data-fid="${CSS.escape(fid)}"]`)?.focus({ preventScroll: true });
   scrollTo(0, top);
   nav.replaceChildren(...TABS.map(([v, t]) => h('button', { 'data-tab': v, 'aria-current': v === cur.view ? 'page' : null, onclick: () => go(v, v === 'day' ? today() : cur.date) }, t)));
