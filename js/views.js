@@ -93,15 +93,14 @@ export function day(d) {
 }
 
 export function month(d) {
-  const grid = monthGrid(d), m = d.slice(0, 7), evs = g.events(grid[0], grid.at(-1)), all = store.list('todo');
+  const grid = monthGrid(d), m = d.slice(0, 7), evs = g.events(grid[0], grid.at(-1));
   return [head('month', d, `${parse(d).getMonth() + 1}월`, `${d.slice(0, 4)}년`, (n) => addMonth(d, n)), connectNote(),
     h('div', { class: 'month' }, WD.map((w, i) => h('div', { class: `wd${i === 0 ? ' red' : i === 6 ? ' blue' : ''}` }, w)),
       grid.map((x) => {
-        const es = onDay(evs, x), ts = todosOn(x, all), left = ts.filter((t) => !markOf(t) && !t.strike).length;
+        const es = onDay(evs, x);
         return h('div', { class: `cell${x.slice(0, 7) !== m ? ' out' : ''}${x === today() ? ' today' : ''}` },
           h('button', { class: `num${dayClass(x, es)}`, 'data-fid': `cell-${x}`, 'aria-label': `${md(x)} 열기`, onclick: () => go('day', x) }, h('span', null, Number(x.slice(8))), store.get(`bible:${x}`)?.done && h('i', { title: '성경읽기 완료' }, '✓')),
-          es.slice(0, 3).map((e) => chip(x, e)), es.length > 3 && h('button', { class: 'more', onclick: () => go('day', x) }, `${es.length - 3}개 더`),
-          ts.length ? h('button', { class: `count${left ? '' : ' ok'}`, onclick: () => go('day', x) }, left ? `할 일 ${left}` : '할 일 확인') : '');
+          es.slice(0, 3).map((e) => chip(x, e)), es.length > 3 && h('button', { class: 'more', onclick: () => go('day', x) }, `${es.length - 3}개 더`));
       }))];
 }
 
