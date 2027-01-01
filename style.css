@@ -57,7 +57,7 @@ body { padding-bottom: calc(60px + env(safe-area-inset-bottom)) }
 
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-left: 1px solid var(--line); margin: 0 -10px } .wd { text-align: center; font: 700 14px var(--serif); padding: 5px 0; border-bottom: 2px solid var(--tab) }
 .cell { min-height: 92px; border: solid var(--line); border-width: 0 1px 1px 0; padding: 2px; display: flex; flex-direction: column; gap: 2px } .out { background: #f4f2ea } .out > * { opacity: .6 }
-.num { font: 16px var(--serif); display: flex; justify-content: space-between; align-items: center; min-height: 30px; padding: 0 3px } .num i { color: var(--red); font-style: normal; font-size: 13px } .today .num span { background: var(--mark); padding: 0 6px; border-radius: 3px; font-weight: 700 }
+.num { font: 16px var(--serif); display: flex; justify-content: space-between; align-items: center; min-height: 30px; padding: 0 3px } .today .num span { background: var(--mark); padding: 0 6px; border-radius: 3px; font-weight: 700 }
 .cell .chip { font-size: 11px; padding: 0 2px; border-left-width: 2px } .cell time { display: none } .more, .count { font-size: 11px; color: var(--soft); padding: 0 3px } .count { color: var(--ink) } .count.ok { color: var(--soft) }
 
 .week section { display: grid; grid-template-columns: 46px 1fr; gap: 10px; border-bottom: 1px solid var(--line); padding: 10px 0 } .dayname { align-self: start; text-align: center; border-radius: 4px; padding: 4px 0 } .dayname b { display: block; font: 700 21px/1.2 var(--serif) } .week .today .dayname { background: var(--mark) }
@@ -160,3 +160,9 @@ h1 > span { background: linear-gradient(transparent 62%, #f9c9cf 62% 90%, transp
 /* 메뉴만 띄운 작은 창 */
 .mini-win { padding: 10px 12px 12px; min-height: 100vh; display: flex; flex-direction: column; gap: 8px } .mini-win h1 { font-size: 21px; text-align: center }
 .mini-win nav { flex: 1; display: grid; gap: 5px } .mini-win button { min-height: 30px; text-align: center; border-radius: 7px; background: #e2dfd6; font: 19px var(--serif) } .mini-win button:hover { background: #d6d2c6 } .mini-win [aria-current] { background: var(--navy); color: #fff; font-weight: 700 }
+
+/* 월간표 아래쪽의 매일 항목: 찬 점은 완료, 반만 찬 점은 조금 함, 빈 점은 아직 */
+.daily { margin-top: auto; display: flex; flex-wrap: wrap; gap: 1px 6px; padding: 2px; text-align: left; font: 11px/1.35 var(--serif) }
+.dy { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; color: var(--soft) } .dy b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .dy i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c) }
+.d-o { color: var(--ink) } .d-o i { background: var(--c) } .d-tri i { background: linear-gradient(90deg, var(--c) 50%, transparent 50%) } .dotpick i { width: 18px; height: 18px; border-radius: 50% } .wbody li .wb { padding: 0 }
+@media (min-width: 900px) { .daily { font-size: 14px; gap: 1px 9px } .dy { gap: 3px } .dy i { width: 10px; height: 10px } }

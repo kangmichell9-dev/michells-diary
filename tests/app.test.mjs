@@ -119,3 +119,10 @@ test('링크 주소: 웹 주소만 연다', () => {
   assert.equal(R.safeUrl('example.com/a'), 'https://example.com/a'); assert.equal(R.safeUrl('http://a.kr'), 'http://a.kr/');
   for (const x of ['javascript:alert(1)', 'data:text/html,x', 'file:///c:/a', '안녕', '']) assert.equal(R.safeUrl(x), '', x);
 });
+
+test('월간표 점 색깔: 고른 색을 지키고 나머지는 겹치지 않게', async () => {
+  const { dotMap, DOTS } = await import('../js/marks.js');
+  assert.deepEqual([...dotMap([['말씀', null], ['QT', 0], ['운동', undefined]])].sort(), [['QT', 0], ['말씀', 1], ['운동', 2]].sort());
+  const many = dotMap(Array.from({ length: 12 }, (_, i) => [`일${i}`, null]));
+  assert.equal(many.size, 12); assert.ok([...many.values()].every((i) => DOTS[i]));
+});

@@ -2,7 +2,7 @@
 import { h, later, flush, toast, dialog } from './ui.js';
 import * as store from './store.js';
 import * as deco from './decor.js';
-import { PENS, markOf, nextMark, markSrc, MARK_NAME } from './marks.js';
+import { PENS, DOTS, dotMap, markOf, nextMark, markSrc, MARK_NAME } from './marks.js';
 import { FREQ, occurs, between } from './repeat.js';
 import { reading } from './bible.js';
 import { today, add, parse, valid } from './dates.js';
@@ -25,10 +25,30 @@ export function todosOn(d, all = store.list('todo')) {
   return xs.sort((a, b) => a.order - b.order || (a.key < b.key ? -1 : 1));
 }
 // 성경읽기 줄도 할 일과 함께 줄을 선다. 자리를 정하지 않은 날은 맨 아래. 체크 기록과 섞이지 않게 자리는 ord: 에 따로 적는다
-export function rowsOn(d) {
-  const xs = todosOn(d);
+export function rowsOn(d, all) {
+  const xs = todosOn(d, all);
   if (reading(d).length) xs.push({ key: `bible:${d}`, id: `bible-${d}`, word: true, date: d, text: '오늘의 성경읽기', order: store.get(`ord:${d}`)?.order ?? Infinity });
   return xs.sort((a, b) => (a.order === b.order ? 0 : a.order - b.order));
+}
+
+/* 월간표에 점으로 보이는 매일 항목: 성경읽기와 매일 반복 할 일 */
+const BIBLE = '\n말씀'; // 할 일 이름과 겹치지 않는 열쇠
+const dailyRules = () => store.list('rep').filter((r) => r.freq === 'day').sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.order - b.order));
+export const dots = () => dotMap([[BIBLE, store.get('prefs:dot')?.bible], ...dailyRules().map((r) => [r.text, r.dot])]);
+export function dailyOn(d, all, colors = dots()) {
+  return rowsOn(d, all).filter((t) => (t.word || rule(t)?.freq === 'day') && !t.strike).map((t) => {
+    const name = t.word ? BIBLE : rule(t).text;
+    return { name: name.trim(), mark: t.word ? (bibleDone(d) ? 'o' : '') : markOf(t), color: DOTS[colors.get(name)][1] };
+  });
+}
+function dotDialog(t) {
+  const name = t.word ? BIBLE : rule(t).text, now = dots();
+  const pick = (c) => () => { // 다른 항목의 자동 색이 밀려 바뀌지 않도록 지금 색을 함께 적어 둔다
+    d.close(); now.set(name, c); store.put('prefs:dot', { bible: now.get(BIBLE) });
+    for (const r of dailyRules()) if (r.dot !== now.get(r.text)) store.patch(r.key, { dot: now.get(r.text) });
+    draw(); toast(`'${name.trim()}'의 월간표 색깔: ${DOTS[c][0]}`);
+  };
+  const d = dialog('월간표 색깔', h('div', { class: 'menu cats dotpick' }, DOTS.map(([n, c], i) => h('button', { 'aria-pressed': String(now.get(name) === i), onclick: pick(i) }, h('i', { style: { background: c } }), n)), h('button', { onclick: () => d.close() }, '닫기')));
 }
 function pin(d) { // 성경읽기의 지금 자리를 숫자로 굳힌다
   if (reading(d).length && !store.get(`ord:${d}`)) store.put(`ord:${d}`, { order: (todosOn(d).at(-1)?.order ?? Date.now() - 1) + 1 });
@@ -98,7 +118,8 @@ function repeatDialog(t) {
     e.preventDefault();
     if (end.value && (!valid(end.value) || end.value <= t.date)) { err.textContent = '끝나는 날은 이 날보다 뒤여야 해요.'; return; }
     flush(); const v = now(t), id = crypto.randomUUID(); stop({ ...t, rep: v.rep });
-    store.put(`rep:${id}`, { text: v.text, cat: v.cat ?? null, hl: v.hl ?? null, freq, start: t.date, end: end.value || null, order: v.order });
+    store.put(`rep:${id}`, { text: v.text, cat: v.cat ?? null, hl: v.hl ?? null, freq, start: t.date, end: end.value || null, order: v.order, dot: r?.dot ?? null });
+    if (freq === 'day') store.patch(`rep:${id}`, { dot: dots().get(v.text) });
     edit(t, { rep: id }); d.close(); draw(); toast(`${FREQ[freq]} 반복합니다.`);
   } }, h('p', { class: 'hint' }, `${md(t.date)}부터 지금 적힌 글과 분류로 반복합니다.`), h('div', { class: 'seg', role: 'group', 'aria-label': '반복 주기' }, bs),
   h('label', null, '끝나는 날 (없으면 비워 두세요)', end), err, h('div', { class: 'row end' },
@@ -114,7 +135,7 @@ function moveDialog(t) {
 }
 function menu(t, i, n) {
   if (t.word) {
-    const d = dialog(t.text, h('div', { class: 'menu' }, i > 0 && h('button', { onclick: () => { d.close(); place(t, i - 1); } }, '위로'), i < n - 1 && h('button', { onclick: () => { d.close(); place(t, i + 1); } }, '아래로'), h('button', { onclick: () => d.close() }, '닫기')));
+    const d = dialog(t.text, h('div', { class: 'menu' }, i > 0 && h('button', { onclick: () => { d.close(); place(t, i - 1); } }, '위로'), i < n - 1 && h('button', { onclick: () => { d.close(); place(t, i + 1); } }, '아래로'), h('button', { onclick: () => { d.close(); dotDialog(t); } }, '월간표 색깔'), h('button', { onclick: () => d.close() }, '닫기')));
     return;
   }
   const go = (fn) => () => { d.close(); fn(); }, strike = !!now(t).strike;
@@ -122,6 +143,7 @@ function menu(t, i, n) {
     !markOf(now(t)) && h('button', { onclick: go(() => carry([t], add(t.date, 1))) }, t.date === today() ? '내일로 미루기' : '다음 날로 미루기'),
     h('button', { onclick: go(() => moveDialog(t)) }, '다른 날로 옮기기'),
     h('button', { onclick: go(() => repeatDialog(t)) }, rule(t) ? `반복 고치기 (${FREQ[rule(t).freq]})` : '반복하기'),
+    rule(t)?.freq === 'day' && h('button', { onclick: go(() => dotDialog(t)) }, '월간표 색깔'),
     h('button', { onclick: go(() => change(t, { strike: !strike })) }, strike ? '취소선 지우기' : '취소선 긋기'),
     i > 0 && h('button', { onclick: go(() => place(t, i - 1)) }, '위로'), i < n - 1 && h('button', { onclick: go(() => place(t, i + 1)) }, '아래로'),
     h('button', { class: 'red', onclick: go(() => remove(t)) }, '지우기'), h('button', { onclick: () => d.close() }, '닫기')));

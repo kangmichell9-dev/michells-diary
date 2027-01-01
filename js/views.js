@@ -1,6 +1,6 @@
 import { h, later } from './ui.js';
-import { markOf } from './marks.js';
-import { todoList, todosOn, markButton, score, wire as wireTodo } from './todo.js';
+import { markOf, MARK_NAME } from './marks.js';
+import { todoList, todosOn, rowsOn, dailyOn, dots, markButton, score, wire as wireTodo } from './todo.js';
 import { safeUrl } from './repeat.js';
 import * as deco from './decor.js';
 import * as store from './store.js';
@@ -93,14 +93,16 @@ export function day(d) {
 }
 
 export function month(d) {
-  const grid = monthGrid(d), m = d.slice(0, 7), evs = g.events(grid[0], grid.at(-1));
+  const grid = monthGrid(d), m = d.slice(0, 7), evs = g.events(grid[0], grid.at(-1)), all = store.list('todo'), colors = dots();
   return [head('month', d, `${parse(d).getMonth() + 1}월`, `${d.slice(0, 4)}년`, (n) => addMonth(d, n)), connectNote(),
     h('div', { class: 'month' }, WD.map((w, i) => h('div', { class: `wd${i === 0 ? ' red' : i === 6 ? ' blue' : ''}` }, w)),
       grid.map((x) => {
-        const es = onDay(evs, x);
+        const es = onDay(evs, x), daily = x <= today() ? dailyOn(x, all, colors) : []; // 앞날은 비워 둔다
         return h('div', { class: `cell${x.slice(0, 7) !== m ? ' out' : ''}${x === today() ? ' today' : ''}` },
-          h('button', { class: `num${dayClass(x, es)}`, 'data-fid': `cell-${x}`, 'aria-label': `${md(x)} 열기`, onclick: () => go('day', x) }, h('span', null, Number(x.slice(8))), store.get(`bible:${x}`)?.done && h('i', { title: '성경읽기 완료' }, '✓')),
-          es.slice(0, 3).map((e) => chip(x, e)), es.length > 3 && h('button', { class: 'more', onclick: () => go('day', x) }, `${es.length - 3}개 더`));
+          h('button', { class: `num${dayClass(x, es)}`, 'data-fid': `cell-${x}`, 'aria-label': `${md(x)} 열기`, onclick: () => go('day', x) }, h('span', null, Number(x.slice(8)))),
+          es.slice(0, 3).map((e) => chip(x, e)), es.length > 3 && h('button', { class: 'more', onclick: () => go('day', x) }, `${es.length - 3}개 더`),
+          daily.length ? h('button', { class: 'daily', 'aria-label': `${md(x)} 매일 항목: ${daily.map((t) => `${t.name} ${t.mark ? MARK_NAME[t.mark] : '아직'}`).join(', ')}`, onclick: () => go('day', x) },
+            daily.map((t) => h('span', { class: `dy d-${t.mark || 'none'}`, style: { '--c': t.color } }, h('b', null, t.name), h('i')))) : '');
       }))];
 }
 
@@ -108,13 +110,12 @@ export function week(d) {
   const s = weekStart(d), days = Array.from({ length: 7 }, (_, i) => add(s, i)), evs = g.events(s, days[6]);
   return [head('week', d, `${md(s)}부터 ${md(days[6])}`, null, (n) => add(d, 7 * n)), connectNote(),
     h('div', { class: 'week' }, days.map((x) => {
-      const es = onDay(evs, x), ts = todosOn(x), r = reading(x);
+      const es = onDay(evs, x), ts = todosOn(x), r = reading(x); // 순서는 일간표와 같다
       return h('section', { class: x === today() ? 'today' : '' },
         h('button', { class: `dayname${dayClass(x, es)}`, 'data-fid': `w-${x}`, 'aria-label': `${md(x)} 열기`, onclick: () => go('day', x) }, h('span', null, WD[dow(x)]), h('b', null, Number(x.slice(8)))),
         h('div', { class: 'wbody' }, es.map((e) => chip(x, e)),
-          h('ul', null, ts.map((t) => h('li', { class: `m-${markOf(t) || 'none'}${t.strike ? ' strike' : ''}` }, markButton(t), h('span', { class: deco.penColor(t.hl) ? 'pen-on' : '', style: { '--h': deco.penColor(t.hl) || 'none' } }, t.text)))),
-          !es.length && !ts.length && h('button', { class: 'more', onclick: () => go('day', x) }, '할 일 적기'),
-          r.length ? h('label', { class: 'wb' }, bibleTick(x), h('span', null, r.join(', '))) : ''));
+          h('ul', null, rowsOn(x).map((t) => t.word ? h('li', { class: 'word' }, h('label', { class: 'wb' }, bibleTick(x), h('span', null, r.join(', ')))) : h('li', { class: `m-${markOf(t) || 'none'}${t.strike ? ' strike' : ''}` }, markButton(t), h('span', { class: deco.penColor(t.hl) ? 'pen-on' : '', style: { '--h': deco.penColor(t.hl) || 'none' } }, t.text)))),
+          !es.length && !ts.length && h('button', { class: 'more', onclick: () => go('day', x) }, '할 일 적기')));
     }))];
 }
 

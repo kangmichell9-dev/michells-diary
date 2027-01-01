@@ -7,6 +7,15 @@ export const nextMark = (m) => MARKS[(MARKS.indexOf(m) + 1) % MARKS.length];
 
 export const PENS = [['집중', '#9fe0d0'], ['수업', '#fbc49d'], ['회의', '#b4d3f6'], ['소통', '#f8e08a'], ['공부', '#d5c3f2'], ['개인', '#f7b8cc']];
 
+// 월간표의 매일 항목 점 색깔
+export const DOTS = [['초록', '#3f9a63'], ['파랑', '#3d7cc9'], ['주황', '#e07b2e'], ['보라', '#8a5cc4'], ['분홍', '#d9548f'], ['청록', '#1f9aa0'], ['노랑', '#d9a400'], ['갈색', '#8d6748']];
+// [이름, 고른 색 번호 또는 null] 목록 → 이름마다 색 번호. 고르지 않은 것에는 안 쓴 색을 차례로 준다
+export function dotMap(items) {
+  const out = new Map(items.filter(([, c]) => DOTS[c])), all = DOTS.map((_, i) => i);
+  for (const [k] of items) if (!out.has(k)) { const used = new Set(out.values()); out.set(k, all.find((i) => !used.has(i)) ?? out.size % DOTS.length); }
+  return out;
+}
+
 // 하루 = 10분 칸 144개. 칸마다 형광펜 번호(0-5) 또는 '.'
 export const SLOTS = 144;
 export const joinHours = (byHour) => Array.from({ length: 24 }, (_, i) => (/^[.0-5]{6}$/.test(byHour[i]) ? byHour[i] : '......')).join('');
