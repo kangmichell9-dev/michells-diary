@@ -1,5 +1,5 @@
 // 앱 파일을 기기에 담아 오프라인에서도 열리게 한다. 파일을 고치면 VERSION 을 올린다.
-const VERSION = 'diary-7';
+const VERSION = 'diary-8';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['app', 'ui', 'views', 'dialogs', 'store', 'merge', 'dates', 'bible', 'plan', 'events', 'google', 'config', 'marks', 'decor', 'repeat', 'todo', 'mini'].map((f) => `js/${f}.js`),
   ...['korean-400', 'korean-700', 'latin-400', 'latin-700'].map((f) => `fonts/gaegu-${f}-normal.woff2`)];
