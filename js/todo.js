@@ -11,7 +11,7 @@ let draw = () => {}; export const wire = (f) => { draw = f; };
 const md = (d) => { const x = parse(d); return `${x.getMonth() + 1}월 ${x.getDate()}일`; };
 const plain = ({ key, id, ...v }) => v;
 const now = (t) => ({ ...plain(t), ...(store.get(t.key) || {}) });
-const edit = (t, part) => store.put(t.key, { ...now(t), ...part });
+const edit = (t, part) => (t.word ? store.put(`ord:${t.date}`, part) : store.put(t.key, { ...now(t), ...part }));
 const rule = (t) => (t.rep ? store.get(`rep:${t.rep}`) : null);
 export const catOf = (t) => { const c = t.cat ?? t.hl; return c == null || c < 0 ? null : c; };
 
@@ -24,6 +24,16 @@ export function todosOn(d, all = store.list('todo')) {
   }
   return xs.sort((a, b) => a.order - b.order || (a.key < b.key ? -1 : 1));
 }
+// 성경읽기 줄도 할 일과 함께 줄을 선다. 자리를 정하지 않은 날은 맨 아래. 체크 기록과 섞이지 않게 자리는 ord: 에 따로 적는다
+export function rowsOn(d) {
+  const xs = todosOn(d);
+  if (reading(d).length) xs.push({ key: `bible:${d}`, id: `bible-${d}`, word: true, date: d, text: '오늘의 성경읽기', order: store.get(`ord:${d}`)?.order ?? Infinity });
+  return xs.sort((a, b) => (a.order === b.order ? 0 : a.order - b.order));
+}
+function pin(d) { // 성경읽기의 지금 자리를 숫자로 굳힌다
+  if (reading(d).length && !store.get(`ord:${d}`)) store.put(`ord:${d}`, { order: (todosOn(d).at(-1)?.order ?? Date.now() - 1) + 1 });
+}
+function end(d) { pin(d); return Math.max(Date.now(), (rowsOn(d).at(-1)?.order ?? 0) + 1); } // 맨 아래에 넣을 순서값
 const put = (key, v) => () => { store.put(key, v); draw(); };
 function change(t, part, text) { flush(); const old = now(t); edit(t, part); draw(); if (text) toast(text, '되돌리기', put(t.key, old)); }
 
@@ -39,7 +49,7 @@ export function markButton(t) {
   } }, m && h('img', { src: markSrc(m), alt: '' }));
 }
 export function carry(ts, to, text = `${md(to)}에 새로 적었어요.`) {
-  flush(); const o = Date.now();
+  flush(); const o = end(to);
   const back = ts.map((t, i) => {
     const old = now(t); let next = null;
     if (!occurs(rule(t), to)) { // 그날에도 반복되는 일이면 두 번 적지 않는다
@@ -55,11 +65,11 @@ export function carry(ts, to, text = `${md(to)}에 새로 적었어요.`) {
 function moveTo(t, d) {
   flush(); const old = now(t), key = t.id.startsWith('r-') ? `todo:${crypto.randomUUID()}` : t.key;
   if (key !== t.key) store.remove(t.key);
-  store.put(key, { ...old, date: d, rep: key === t.key ? old.rep ?? null : null }); draw();
+  store.put(key, { ...old, date: d, order: end(d), rep: key === t.key ? old.rep ?? null : null }); draw();
   toast(`${md(d)}로 옮겼어요.`, '되돌리기', () => { if (key !== t.key) store.remove(key); store.put(t.key, old); draw(); });
 }
 function place(t, i) { // 자기를 뺀 목록의 i 번째 자리로
-  flush(); const xs = todosOn(t.date).filter((x) => x.key !== t.key), o = between(xs.map((x) => x.order), i);
+  flush(); pin(t.date); const xs = rowsOn(t.date).filter((x) => x.key !== t.key), o = between(xs.map((x) => x.order), i);
   if (o != null) edit(t, { order: o });
   else { xs.splice(i, 0, t); const base = Date.now() - xs.length * 1000; xs.forEach((x, n) => edit(x, { order: base + n * 1000 })); }
   draw();
@@ -103,6 +113,10 @@ function moveDialog(t) {
     h('label', null, '옮길 날짜', x), h('div', { class: 'row end' }, h('button', { type: 'button', class: 'quiet', onclick: () => d.close() }, '취소'), h('button', { class: 'main' }, '옮기기'))));
 }
 function menu(t, i, n) {
+  if (t.word) {
+    const d = dialog(t.text, h('div', { class: 'menu' }, i > 0 && h('button', { onclick: () => { d.close(); place(t, i - 1); } }, '위로'), i < n - 1 && h('button', { onclick: () => { d.close(); place(t, i + 1); } }, '아래로'), h('button', { onclick: () => d.close() }, '닫기')));
+    return;
+  }
   const go = (fn) => () => { d.close(); fn(); }, strike = !!now(t).strike;
   const d = dialog(now(t).text || '할 일', h('div', { class: 'menu' },
     !markOf(now(t)) && h('button', { onclick: go(() => carry([t], add(t.date, 1))) }, t.date === today() ? '내일로 미루기' : '다음 날로 미루기'),
@@ -115,13 +129,13 @@ function menu(t, i, n) {
 function catDialog(t) {
   const set = (c) => () => {
     d.close(); flush(); edit(t, { cat: c });
-    if (c >= 0) { const xs = todosOn(t.date).filter((x) => x.key !== t.key), i = xs.findLastIndex((x) => catOf(x) === c); if (i >= 0) return place(t, i + 1); }
+    if (c >= 0) { const xs = rowsOn(t.date).filter((x) => x.key !== t.key), i = xs.findLastIndex((x) => catOf(x) === c); if (i >= 0) return place(t, i + 1); }
     draw();
   };
   const d = dialog('분류 고르기', h('div', { class: 'menu cats' }, PENS.map(([, c], i) => h('button', { 'aria-pressed': String(catOf(now(t)) === i), onclick: set(i) }, h('i', { style: { background: c } }), deco.penName(i))),
     h('button', { onclick: set(-1) }, '분류 없음'), h('button', { onclick: () => { d.close(); deco.penDialog(); } }, '이름 바꾸기'), h('button', { onclick: () => d.close() }, '닫기')));
 }
-function sortable(btn, li, t) { // ⋯ 단추를 끌면 순서가 바뀐다
+function sortable(btn, li, t) { // ≡ 손잡이를 끌면 순서가 바뀐다
   let y = null, moved = false;
   btn.addEventListener('pointerdown', (e) => { if (e.button) return; y = e.clientY; moved = false; deco.setHold(true); btn.setPointerCapture(e.pointerId); });
   btn.addEventListener('pointermove', (e) => { if (y == null) return; if (Math.abs(e.clientY - y) > 6) moved = true; if (moved) { li.classList.add('lift'); li.style.translate = `0 ${e.clientY - y}px`; } });
@@ -142,9 +156,21 @@ export function score(d) {
   return [ts.filter((t) => markOf(t) === 'o').length + (b && bibleDone(d) ? 1 : 0), ts.length + b];
 }
 export function todoList(date) {
-  const ts = todosOn(date), pen = deco.tool.now;
+  const ts = rowsOn(date), pen = deco.tool.now;
   const late = date === today() ? store.list('todo').filter((t) => !markOf(t) && !t.strike && t.date < date) : [];
+  const handle = (t, i, li) => {
+    const b = h('button', { class: 'dots', 'aria-label': `${t.text} 메뉴, 끌면 순서 바꾸기`, title: '끌면 순서 바꾸기, 누르면 메뉴', 'data-fid': `more-${t.id}`, onkeydown: (e) => {
+      const k = e.altKey && { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (k && ts[i + k]) { e.preventDefault(); place(t, i + k); }
+    } }, '≡');
+    sortable(b, li, t); b.addEventListener('click', () => menu(t, i, ts.length)); return b;
+  };
+  const word = (t, i) => {
+    const done = bibleDone(date), li = h('li', { class: 'word', 'data-todo': t.id }, h('span', { class: 'cat' }, '말씀'), h('span', { class: 'what' }, t.text));
+    li.append(handle(t, i, li), h('button', { class: 'mark', role: 'checkbox', 'aria-checked': String(done), 'aria-label': '오늘의 성경읽기 완료', 'data-fid': `bible-${date}`, onclick: () => { flush(); store.put(`bible:${date}`, { done: !done }); draw(); } }, done && h('img', { src: markSrc('o'), alt: '' })));
+    return li;
+  };
   const row = (t, i) => {
+    if (t.word) return word(t, i);
     const color = deco.penColor(t.hl), m = markOf(t), c = catOf(t), same = i > 0 && c != null && catOf(ts[i - 1]) === c, name = c == null ? '' : deco.penName(c);
     const swipe = () => { if (pen != null) change(t, { hl: pen === 'erase' || pen === t.hl ? null : pen, cat: t.cat ?? (pen === 'erase' ? catOf(t) : null) }); };
     const text = h('textarea', { rows: 1, 'aria-label': pen == null ? '할 일' : `${t.text}, 눌러서 형광펜 칠하기`, readonly: pen != null, onclick: swipe, 'data-fid': `text-${t.id}`, 'data-key': t.key, 'data-field': 'text',
@@ -155,24 +181,20 @@ export function todoList(date) {
         if (e.altKey && e.key === 'ArrowDown' && i < ts.length - 1) { e.preventDefault(); place(t, i + 1); }
       } });
     text.value = t.text;
-    const more = h('button', { class: 'dots', 'aria-label': `${t.text} 메뉴`, title: '누르면 메뉴, 끌면 순서 바꾸기', 'data-fid': `more-${t.id}` }, '⋯');
     const li = h('li', { 'data-todo': t.id, class: `m-${m || 'none'}${color ? ' hl' : ''}${t.strike ? ' strike' : ''}`, style: color && { '--h': color } },
       h('button', { class: 'cat', 'aria-label': `분류: ${name || '없음'}`, 'data-fid': `cat-${t.id}`, onclick: () => catDialog(t) }, same ? '' : name),
-      h('div', { class: 'what' }, text, rule(t) && h('small', { class: 'rep' }, FREQ[rule(t).freq])), more, markButton(t));
-    sortable(more, li, t); more.addEventListener('click', () => menu(t, i, ts.length));
+      h('div', { class: 'what' }, text, rule(t) && h('small', { class: 'rep' }, FREQ[rule(t).freq])));
+    li.append(handle(t, i, li), markButton(t));
     return li;
   };
   const box = h('input', { type: 'text', placeholder: '할 일 적기', 'aria-label': '새 할 일', 'data-fid': 'new-todo', enterkeyhint: 'done' });
   const addOne = (e) => {
     e.preventDefault(); const text = box.value.trim(); if (!text) return;
-    box.value = ''; store.put(`todo:${crypto.randomUUID()}`, { date, text, mark: '', done: false, order: Math.max(Date.now(), (ts.at(-1)?.order || 0) + 1) }); draw();
+    box.value = ''; store.put(`todo:${crypto.randomUUID()}`, { date, text, mark: '', done: false, order: end(date) }); draw();
   };
-  const b = reading(date).length > 0, done = bibleDone(date);
   return h('section', { class: 'todos' }, deco.label('TASKS', '할 일'),
     late.length ? h('div', { class: 'late' }, h('span', null, `지난 할 일 ${late.length}개가 남아 있어요.`), h('button', { class: 'mini show', onclick: () => carry(late, date, `${late.length}개를 오늘로 가져왔어요.`) }, '오늘로 가져오기')) : '',
     h('ul', { class: 'lines' }, ts.map(row),
-      b && h('li', { class: 'word' }, h('span', { class: 'cat' }, '말씀'), h('span', { class: 'what' }, '오늘의 성경읽기'),
-        h('button', { class: 'mark', role: 'checkbox', 'aria-checked': String(done), 'aria-label': '오늘의 성경읽기 완료', 'data-fid': `bible-${date}`, onclick: () => { flush(); store.put(`bible:${date}`, { done: !done }); draw(); } }, done && h('img', { src: markSrc('o'), alt: '' }))),
       h('li', { class: 'new' }, h('span', { class: 'cat' }), h('form', { onsubmit: addOne }, box, h('button', { class: 'mini show' }, '추가'))),
-      Array.from({ length: Math.max(0, 11 - ts.length - b) }, () => h('li', { class: 'blank', 'aria-hidden': 'true', onclick: () => box.focus() }, h('span', { class: 'cat' }), h('i', { class: 'mark' })))));
+      Array.from({ length: Math.max(0, 11 - ts.length) }, () => h('li', { class: 'blank', 'aria-hidden': 'true', onclick: () => box.focus() }, h('span', { class: 'cat' }), h('i', { class: 'mark' })))));
 }
