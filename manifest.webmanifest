@@ -1,4 +1,4 @@
-{ "id": "./", "name": "Michell's Diary", "short_name": "Michell's Diary", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
+{ "id": "./", "name": "Michell's Day by Day", "short_name": "Michell's Day by Day", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#efede6", "theme_color": "#efede6",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
